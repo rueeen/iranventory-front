@@ -26,6 +26,11 @@ const menuItems: MenuItem[] = [
     roles: ['PANOLERO', 'DIRECTOR'],
   },
   {
+    label: 'Kardex',
+    to: '/kardex',
+    roles: ['PANOLERO', 'DIRECTOR'],
+  },
+  {
     label: 'Mantención',
     to: '/mantencion',
     roles: ['PANOLERO', 'DIRECTOR'],

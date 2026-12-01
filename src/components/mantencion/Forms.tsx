@@ -4,6 +4,7 @@ import { mantencionApi } from '../../api/mantencion'
 import { inventarioApi } from '../../api/inventario'
 import { buscarProveedores } from '../../api/proveedores'
 import { AsyncCombobox } from '../AsyncCombobox'
+import { invalidarStock } from '../../lib/stock'
 import { queryKeys } from '../../lib/queryKeys'
 import { etiquetasFrecuencia, etiquetasPrioridad, etiquetasTipoMantencion, fechaHoy } from '../../lib/mantencion'
 import { extractFieldErrors } from '../../types/api'
@@ -98,7 +99,8 @@ export function RegistroForm({ registro, unidadPlan, planId, onClose, onSaved }:
       })
     },
     onSuccess: (guardado) => {
-      for (const key of [queryKeys.planesMantencion.all, queryKeys.resumenMantencion(), queryKeys.registrosMantencion.all, queryKeys.unidades.all]) void qc.invalidateQueries({ queryKey: key })
+      for (const key of [queryKeys.planesMantencion.all, queryKeys.resumenMantencion(), queryKeys.registrosMantencion.all]) void qc.invalidateQueries({ queryKey: key })
+      void invalidarStock(qc)
       if (!registro) onSaved?.(guardado)
       onClose()
     },

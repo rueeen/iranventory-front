@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { mantencionApi, type PlanesMantencionFiltros, type RegistrosMantencionFiltros } from '../api/mantencion'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { invalidarStock } from '../lib/stock'
 import { queryKeys } from '../lib/queryKeys'
 import { clasesInacap } from '../lib/theme'
 import { BotonFicha } from '../components/mantencion/BotonFicha'
@@ -77,7 +78,8 @@ export function Mantencion() {
       else await mantencionApi.eliminarRegistroMantencion(borrar.id)
     },
     onSuccess: () => {
-      for (const key of [queryKeys.planesMantencion.all, queryKeys.registrosMantencion.all, queryKeys.unidades.all]) void qc.invalidateQueries({ queryKey: key })
+      for (const key of [queryKeys.planesMantencion.all, queryKeys.registrosMantencion.all]) void qc.invalidateQueries({ queryKey: key })
+      void invalidarStock(qc)
       setBorrar(null)
     },
   })

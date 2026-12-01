@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { ajustarStock } from '../api/kardex'
 import { catalogoApi } from '../api/catalogo'
 import { BotonFicha } from '../components/mantencion/BotonFicha'
-import { Modal as MantencionModal, ErrorPanel as MantencionError, Field, inputClass, primaryClass } from '../components/mantencion/Shared'
+import { Modal as MantencionModal, ErrorPanel as MantencionError, Field, buttonClass, inputClass, primaryClass } from '../components/mantencion/Shared'
 import { tieneRol, useAuth } from '../features/auth/AuthContext'
 import { inventarioApi, type UnidadesFiltros } from '../api/inventario'
 import { extractApiErrorMessage, type Paginated } from '../types/api'
 import { clasesInacap } from '../lib/theme'
+import { formatearVariacionStock, invalidarStock } from '../lib/stock'
 import { queryKeys } from '../lib/queryKeys'
 import type { Categoria, TipoEquipo, TipoEquipoInput, TipoSeguimiento } from '../types/catalogo'
 import type { EstadoUnidad, SituacionUnidad, Unidad, UnidadInput } from '../types/inventario'
@@ -137,7 +140,7 @@ function crearEstadoUnidad(unidad?: Unidad): UnidadFormState {
   }
 }
 
-function construirTipoEquipoInput(state: TipoEquipoFormState): TipoEquipoInput {
+function construirTipoEquipoInput(state: TipoEquipoFormState, incluirStock: boolean): TipoEquipoInput {
   return {
     nombre: state.nombre.trim(),
     especificacion: state.especificacion.trim(),
@@ -145,7 +148,7 @@ function construirTipoEquipoInput(state: TipoEquipoFormState): TipoEquipoInput {
     tipo_seguimiento: state.tipoSeguimiento,
     valor_uf: state.valorUf || '0',
     cantidad_necesaria: Number(state.cantidadNecesaria || 0),
-    stock_granel: Number(state.stockGranel || 0),
+    ...(incluirStock ? { stock_granel: Number(state.stockGranel || 0) } : {}),
     observaciones: state.observaciones.trim(),
   }
 }
@@ -228,6 +231,48 @@ function FieldLabel({ children }: { children: ReactNode }) {
   return <span className="text-sm font-semibold text-slate-700">{children}</span>
 }
 
+function AjustarStockModal({ tipo, onClose }: { tipo: TipoEquipo; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const [stockContado, setStockContado] = useState('')
+  const [motivo, setMotivo] = useState('')
+  const stockNuevo = Number(stockContado)
+  const stockValido = stockContado !== '' && Number.isSafeInteger(stockNuevo) && stockNuevo >= 0
+  const ajuste = useMutation({
+    mutationFn: ajustarStock.bind(null, tipo.id),
+    onSuccess: async () => {
+      await invalidarStock(queryClient)
+      onClose()
+    },
+  })
+
+  return (
+    <MantencionModal compact title="Ajustar stock" onClose={() => { if (!ajuste.isPending) onClose() }}>
+      <form className="space-y-4" onSubmit={event => {
+        event.preventDefault()
+        if (stockValido && motivo.trim() && !ajuste.isPending) {
+          ajuste.mutate({ stock_nuevo: stockNuevo, motivo: motivo.trim() })
+        }
+      }}>
+        <p className="text-sm text-slate-700">{tipo.nombre} · Stock actual: <strong>{tipo.stock_granel}</strong></p>
+        <Field label="Stock contado">
+          <input required type="number" min={0} step={1} className={inputClass} value={stockContado} onChange={event => setStockContado(event.target.value)} />
+        </Field>
+        <Field label="Motivo">
+          <textarea required rows={3} className={inputClass} value={motivo} onChange={event => setMotivo(event.target.value)}
+            placeholder="Conteo físico, Merma, Corrección de digitación" />
+        </Field>
+        {stockValido ? (
+          <p className="text-sm text-slate-600">Se registrará una variación de {formatearVariacionStock(stockNuevo - tipo.stock_granel)}</p>
+        ) : null}
+        <MantencionError error={ajuste.error} />
+        <button type="submit" className={primaryClass} disabled={!stockValido || !motivo.trim() || ajuste.isPending}>
+          {ajuste.isPending ? 'Guardando…' : 'Guardar ajuste'}
+        </button>
+      </form>
+    </MantencionModal>
+  )
+}
+
 export function Inventario() {
   const queryClient = useQueryClient()
   const { usuario } = useAuth()
@@ -244,6 +289,7 @@ export function Inventario() {
   const [unidadFormMode, setUnidadFormMode] = useState<UnidadFormMode | null>(null)
   const [unidadForm, setUnidadForm] = useState<UnidadFormState>(crearEstadoUnidad())
   const [unidadesPage, setUnidadesPage] = useState(1)
+  const [tipoAjuste, setTipoAjuste] = useState<TipoEquipo | null>(null)
   const [exportacionAbierta, setExportacionAbierta] = useState(false)
 
   const tiposEquipoQuery = useQuery<TipoEquipo[], Error>({
@@ -290,15 +336,14 @@ export function Inventario() {
         : catalogoApi.crearTipoEquipo(input),
     onSuccess: () => {
       setTipoFormMode(null)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.tiposEquipo.lists() })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.unidades.lists() })
+      void invalidarStock(queryClient)
     },
   })
 
   const enviarMantencionMutation = useMutation({
     mutationFn: (id: number) => inventarioApi.enviarUnidadAMantencion(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.unidades.all })
+      void invalidarStock(queryClient)
       setUnidadMantencion(null)
     },
   })
@@ -310,8 +355,7 @@ export function Inventario() {
         : inventarioApi.crearUnidad(input),
     onSuccess: () => {
       setUnidadFormMode(null)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.unidades.lists() })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.tiposEquipo.lists() })
+      void invalidarStock(queryClient)
     },
   })
 
@@ -365,7 +409,7 @@ export function Inventario() {
 
   const guardarTipoEquipo = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    guardarTipoEquipoMutation.mutate(construirTipoEquipoInput(tipoForm))
+    guardarTipoEquipoMutation.mutate(construirTipoEquipoInput(tipoForm, tipoFormMode?.mode === 'create'))
   }
 
   const guardarUnidad = (event: FormEvent<HTMLFormElement>) => {
@@ -569,7 +613,15 @@ export function Inventario() {
                       <td className="px-6 py-4 text-slate-700">{formatearNumero(tipo.brecha)}</td>
                       <td className="px-6 py-4 text-slate-700">{formatearNumero(tipo.cantidad_necesaria)}</td>
                       <td className="px-6 py-4 text-slate-700">{formatearUf(tipo.valor_uf)}</td>
-                      <td className="px-6 py-4"><SecondaryButton onClick={() => abrirEditarTipoEquipo(tipo)}>Editar</SecondaryButton></td>
+                      <td className="px-6 py-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <SecondaryButton onClick={() => abrirEditarTipoEquipo(tipo)}>Editar</SecondaryButton>
+                          <Link className={buttonClass} to={`/kardex?tipo_equipo=${tipo.id}`}>Kardex</Link>
+                          {tipo.tipo_seguimiento === 'GRANEL' ? (
+                            <SecondaryButton onClick={() => setTipoAjuste(tipo)}>Ajustar stock</SecondaryButton>
+                          ) : null}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -697,7 +749,8 @@ export function Inventario() {
               </label>
               <label className="space-y-2">
                 <FieldLabel>Stock granel</FieldLabel>
-                <input min="0" type="number" className={`w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none ${clasesInacap.focoMarca}`} value={tipoForm.stockGranel} onChange={(event) => setTipoForm((prev) => ({ ...prev, stockGranel: event.target.value }))} />
+                <input min="0" type="number" className={`w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none ${clasesInacap.focoMarca}`} value={tipoForm.stockGranel} readOnly={tipoFormMode.mode === 'edit'} onChange={(event) => setTipoForm((prev) => ({ ...prev, stockGranel: event.target.value }))} />
+                {tipoFormMode.mode === 'edit' ? <span className="block text-sm text-slate-500">Usa «Ajustar stock» para modificarlo</span> : null}
               </label>
               <label className="space-y-2 md:col-span-2">
                 <FieldLabel>Especificación</FieldLabel>
@@ -753,6 +806,8 @@ export function Inventario() {
           </form>
         </MantencionModal>
       ) : null}
+
+      {tipoAjuste ? <AjustarStockModal tipo={tipoAjuste} onClose={() => setTipoAjuste(null)} /> : null}
 
       {unidadMantencion ? <MantencionModal title="Enviar a mantención" onClose={() => { if (!enviarMantencionMutation.isPending) setUnidadMantencion(null) }}>
         <p>¿Enviar {unidadMantencion.codigo_activo || `Unidad #${unidadMantencion.id}`} a mantención? Su situación pasará a Reparación.</p>
