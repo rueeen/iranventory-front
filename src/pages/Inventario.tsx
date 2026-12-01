@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { catalogoApi } from '../api/catalogo'
 import { BotonFicha } from '../components/mantencion/BotonFicha'
-import { Modal as MantencionModal, ErrorPanel as MantencionError, primaryClass } from '../components/mantencion/Shared'
+import { Modal as MantencionModal, ErrorPanel as MantencionError, Field, inputClass, primaryClass } from '../components/mantencion/Shared'
+import { tieneRol, useAuth } from '../features/auth/AuthContext'
 import { inventarioApi, type UnidadesFiltros } from '../api/inventario'
 import { extractApiErrorMessage, type Paginated } from '../types/api'
 import { clasesInacap } from '../lib/theme'
@@ -229,6 +230,8 @@ function FieldLabel({ children }: { children: ReactNode }) {
 
 export function Inventario() {
   const queryClient = useQueryClient()
+  const { usuario } = useAuth()
+  const puedeExportarInventario = tieneRol(usuario, ['PANOLERO', 'DIRECTOR'])
   const [tabActiva, setTabActiva] = useState<TabInventario>('TIPOS')
   const [busqueda, setBusqueda] = useState('')
   const [tipoSeguimiento, setTipoSeguimiento] = useState<TipoSeguimiento | 'TODOS'>('TODOS')
@@ -241,6 +244,7 @@ export function Inventario() {
   const [unidadFormMode, setUnidadFormMode] = useState<UnidadFormMode | null>(null)
   const [unidadForm, setUnidadForm] = useState<UnidadFormState>(crearEstadoUnidad())
   const [unidadesPage, setUnidadesPage] = useState(1)
+  const [exportacionAbierta, setExportacionAbierta] = useState(false)
 
   const tiposEquipoQuery = useQuery<TipoEquipo[], Error>({
     queryKey: queryKeys.tiposEquipo.list(),
@@ -271,6 +275,12 @@ export function Inventario() {
   const ubicacionesQuery = useQuery({
     queryKey: queryKeys.ubicaciones.list(),
     queryFn: () => catalogoApi.obtenerUbicaciones(),
+    enabled: unidadFormMode !== null || (puedeExportarInventario && exportacionAbierta),
+  })
+
+  const exportarInventarioMutation = useMutation({
+    mutationFn: catalogoApi.exportarInventarioOficial,
+    onSuccess: () => setExportacionAbierta(false),
   })
 
   const guardarTipoEquipoMutation = useMutation({
@@ -363,6 +373,17 @@ export function Inventario() {
     guardarUnidadMutation.mutate(construirUnidadInput(unidadForm))
   }
 
+  const descargarInventarioOficial = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const ubicacion = form.get('ubicacion')
+    const categoria = form.get('categoria')
+    exportarInventarioMutation.mutate({
+      ...(ubicacion ? { ubicacion: Number(ubicacion) } : {}),
+      ...(categoria ? { categoria: Number(categoria) } : {}),
+    })
+  }
+
   return (
     <section className="space-y-6">
       <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
@@ -375,8 +396,22 @@ export function Inventario() {
               Consulta y mantención alpha de tipos de equipo y unidades registradas contra la API real.
             </p>
           </div>
-          <div className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200">
-            Resultados: {formatearNumero(tiposEquipoFiltrados.length)} tipos · {formatearNumero(totalUnidades)} unidades
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200">
+              Resultados: {formatearNumero(tiposEquipoFiltrados.length)} tipos · {formatearNumero(totalUnidades)} unidades
+            </div>
+            {puedeExportarInventario ? (
+              <button
+                type="button"
+                className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${clasesInacap.botonSecundario}`}
+                onClick={() => {
+                  exportarInventarioMutation.reset()
+                  setExportacionAbierta(true)
+                }}
+              >
+                Exportar inventario oficial
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
@@ -681,6 +716,42 @@ export function Inventario() {
             </div>
           </form>
         </div>
+      ) : null}
+
+      {puedeExportarInventario && exportacionAbierta ? (
+        <MantencionModal
+          compact
+          title="Exportar inventario oficial"
+          onClose={() => {
+            if (!exportarInventarioMutation.isPending) setExportacionAbierta(false)
+          }}
+        >
+          <form className="space-y-4" onSubmit={descargarInventarioOficial}>
+            <Field label="Laboratorio / Taller">
+              <select name="ubicacion" className={inputClass} disabled={ubicacionesQuery.isPending || exportarInventarioMutation.isPending}>
+                <option value="">Todos</option>
+                {(ubicacionesQuery.data ?? []).map((ubicacion) => (
+                  <option key={ubicacion.id} value={ubicacion.id}>{ubicacion.nombre} · {ubicacion.sede}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Categoría">
+              <select name="categoria" className={inputClass} disabled={categoriasQuery.isPending || exportarInventarioMutation.isPending}>
+                <option value="">Todas</option>
+                {(categoriasQuery.data ?? []).map((categoria) => (
+                  <option key={categoria.id} value={categoria.id}>{categoria.nombre}</option>
+                ))}
+              </select>
+            </Field>
+            <MantencionError error={ubicacionesQuery.error ?? categoriasQuery.error} />
+            <MantencionError error={exportarInventarioMutation.error} />
+            <div className="flex justify-end">
+              <button type="submit" className={primaryClass} disabled={exportarInventarioMutation.isPending}>
+                {exportarInventarioMutation.isPending ? 'Generando…' : 'Descargar Excel'}
+              </button>
+            </div>
+          </form>
+        </MantencionModal>
       ) : null}
 
       {unidadMantencion ? <MantencionModal title="Enviar a mantención" onClose={() => { if (!enviarMantencionMutation.isPending) setUnidadMantencion(null) }}>

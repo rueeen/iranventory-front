@@ -6,7 +6,7 @@ export const inputClass = `w-full rounded-xl border border-slate-300 bg-white px
 export const buttonClass = `rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-50 ${clasesInacap.botonSecundario}`
 export const primaryClass = `rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-50 ${clasesInacap.botonPrimario}`
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children, compact = false }: { title: string; onClose: () => void; children: ReactNode; compact?: boolean }) {
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
@@ -32,7 +32,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     return () => { document.removeEventListener('keydown', key); document.body.style.overflow = previousOverflow; previous?.focus() }
   }, [])
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-    <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-6 shadow-xl">
+    <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`max-h-[90vh] w-full ${compact ? 'max-w-md' : 'max-w-3xl'} overflow-y-auto rounded-3xl bg-white p-6 shadow-xl`}>
       <div className="mb-5 flex items-center justify-between gap-4"><h2 id={titleId} className="text-xl font-bold">{title}</h2><button type="button" className={buttonClass} onClick={onClose}>Cerrar</button></div>
       {children}
     </div>
