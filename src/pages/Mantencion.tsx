@@ -58,6 +58,7 @@ export function Mantencion() {
   }, [busquedaRegistrosDebounced])
 
   const [editor, setEditor] = useState<Editor | null>(null)
+  const [registroGuardado, setRegistroGuardado] = useState<RegistroMantencion | null>(null)
   const [borrar, setBorrar] = useState<{ tipo: 'plan' | 'registro'; id: number } | null>(null)
   const filtros = useMemo<PlanesMantencionFiltros>(() => ({
     page, search: debounced, estado_plan: estado, prioridad, frecuencia,
@@ -89,6 +90,17 @@ export function Mantencion() {
   }
   return <section className="space-y-6">
     <header className={`rounded-3xl p-6 ${clasesInacap.superficie}`}><h1 className="text-3xl font-bold">Mantención de equipos</h1><p className="mt-2 text-slate-500">Planificación, registros y fichas de los equipos.</p></header>
+    {registroGuardado ? (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-green-200 bg-green-50 p-4 text-green-900">
+        <p role="status" className="font-medium">
+          Registro guardado para {registroGuardado.unidad_detalle.codigo_activo ?? `#${registroGuardado.unidad}`} · {registroGuardado.unidad_detalle.tipo_equipo_nombre}
+        </p>
+        <div className="flex flex-wrap items-start gap-2">
+          <BotonFicha key={registroGuardado.id} unidadId={registroGuardado.unidad} codigo={registroGuardado.unidad_detalle.codigo_activo ?? undefined} />
+          <button type="button" className={buttonClass} onClick={() => setRegistroGuardado(null)}>Descartar aviso</button>
+        </div>
+      </div>
+    ) : null}
     <div className="grid gap-4 sm:grid-cols-3">
       {([
         ['Vencidas', 'VENCIDO', resumen.data?.vencidos], ['Próximos 30 días', 'PROXIMO', resumen.data?.proximos_30_dias], ['Al día', 'AL_DIA', resumen.data?.al_dia],
@@ -151,14 +163,20 @@ export function Mantencion() {
             <td className={cell}><Chip text={etiquetasTipoMantencion[r.tipo]} style={estilosTipoMantencion[r.tipo]} /></td><td className={cell}>{r.descripcion}</td><td className={cell}>{r.empresa}</td>
             <td className={cell}>{r.orden_compra?.numero || r.numero_orden_compra}</td><td className={cell}>{formatearCLP(r.costo)}</td><td className={cell}>{r.realizado_por}</td>
             <td className={cell}>{{ BUENO: 'Bueno', REPARABLE: 'Reparable', MALO: 'Malo', '': 'Sin cambio' }[r.estado_resultante]}</td>
-            <td className={cell}><button className={buttonClass} onClick={() => setEditor({ tipo: 'registro', registro: r })}>Editar</button><button className={buttonClass} onClick={() => { eliminar.reset(); setBorrar({ tipo: 'registro', id: r.id }) }}>Eliminar</button></td>
+            <td className={cell}>
+              <div className="flex flex-wrap items-start gap-2">
+                <BotonFicha unidadId={r.unidad} codigo={r.unidad_detalle.codigo_activo ?? undefined} />
+                <button className={buttonClass} onClick={() => setEditor({ tipo: 'registro', registro: r })}>Editar</button>
+                <button className={buttonClass} onClick={() => { eliminar.reset(); setBorrar({ tipo: 'registro', id: r.id }) }}>Eliminar</button>
+              </div>
+            </td>
           </tr>
         })}</tbody>
       </table></div>
       {registros.data ? <Paginacion page={filtrosRegistros.page ?? 1} total={registros.data.count} next={registros.data.next} previous={registros.data.previous} pending={registros.isFetching} onChange={n => setRegistroFiltros({ ...registroFiltros, page: n })} /> : null}
     </div>}
     {editor?.tipo === 'plan' ? <PlanForm plan={editor.plan} onClose={() => setEditor(null)} /> : null}
-    {editor?.tipo === 'registro' ? <RegistroForm registro={editor.registro} unidadPlan={editor.plan?.unidad} planId={editor.plan?.id} onClose={() => setEditor(null)} /> : null}
+    {editor?.tipo === 'registro' ? <RegistroForm registro={editor.registro} unidadPlan={editor.plan?.unidad} planId={editor.plan?.id} onSaved={setRegistroGuardado} onClose={() => setEditor(null)} /> : null}
     {editor?.tipo === 'importar' ? <ImportarPlan onClose={() => setEditor(null)} /> : null}
     {borrar ? <Modal title="Confirmar eliminación" onClose={() => { if (!eliminar.isPending) setBorrar(null) }}>
       <p>¿Eliminar {borrar.tipo === 'plan' ? 'el plan' : 'el registro'} #{borrar.id}? Esta acción no se puede deshacer.</p>

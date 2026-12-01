@@ -12,6 +12,7 @@ function resourceKeys(resource: string) {
 
 export const queryKeys = {
   planesMantencion: resourceKeys('planesMantencion'),
+  planesActivosUnidad: (unidadId: number) => ['planesMantencion', 'activosPorUnidad', unidadId] as const,
   registrosMantencion: resourceKeys('registrosMantencion'),
   resumenMantencion: () => ['planesMantencion', 'resumen'] as const,
   capacidadesDocumentos: () => ['documentos', 'capacidades'] as const,

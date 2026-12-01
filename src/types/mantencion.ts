@@ -12,6 +12,7 @@ export type UnidadPlan = {
   tipo_equipo_nombre: string
   especificacion: string
   ubicacion: string | null
+  campos_ficha_faltantes: string[]
 }
 export type PlanMantencion = {
   id: number
@@ -41,6 +42,7 @@ export type UnidadRegistro = {
   codigo_activo: string | null
   codigo_peoplesoft: string | null
   tipo_equipo_nombre: string
+  campos_ficha_faltantes: string[]
 }
 
 export type RegistroMantencion = {
@@ -65,7 +67,7 @@ export type RegistroMantencion = {
 export type RegistroMantencionInput = Pick<RegistroMantencion,
   'unidad' | 'plan' | 'tipo' | 'fecha_solicitud' | 'fecha_realizacion' | 'descripcion' |
   'empresa' | 'numero_orden_compra' | 'costo' | 'realizado_por' | 'estado_resultante'
-> & { proveedor_id?: number | null; orden_compra_id?: number | null }
+> & { proveedor_id?: number | null; orden_compra_id?: number | null; dar_de_baja?: boolean }
 export type ResumenMantencion = {
   vencidos: number
   proximos_30_dias: number

@@ -1,5 +1,6 @@
 import { descargarBlob } from '../lib/descargas'
 import { client } from './client'
+import { fetchAllPages } from './pagination'
 import type { ListParams, Paginated } from '../types/api'
 import type {
   EstadoPlan, FrecuenciaMantencion, PrioridadMantencion, TipoMantencion,
@@ -28,6 +29,9 @@ function params(filtros?: ListParams) {
 }
 export async function obtenerPlanesMantencion(filtros?: PlanesMantencionFiltros): Promise<Paginated<PlanMantencion>> {
   return (await client.get('/api/planes-mantencion/', { params: params(filtros) })).data
+}
+export function obtenerPlanesActivosUnidad(unidadId: number): Promise<PlanMantencion[]> {
+  return fetchAllPages<PlanMantencion>('/api/planes-mantencion/', { unidad: unidadId, activo: true })
 }
 export async function obtenerPlanMantencion(id: number): Promise<PlanMantencion> {
   return (await client.get(`/api/planes-mantencion/${id}/`)).data
@@ -66,7 +70,7 @@ export async function obtenerRegistroMantencion(id: number): Promise<RegistroMan
 export async function crearRegistroMantencion(input: RegistroMantencionInput): Promise<RegistroMantencion> {
   return (await client.post('/api/registros-mantencion/', input)).data
 }
-export async function actualizarRegistroMantencion(id: number, input: Partial<RegistroMantencionInput>): Promise<RegistroMantencion> {
+export async function actualizarRegistroMantencion(id: number, input: Partial<Omit<RegistroMantencionInput, 'dar_de_baja'>>): Promise<RegistroMantencion> {
   return (await client.patch(`/api/registros-mantencion/${id}/`, input)).data
 }
 export async function eliminarRegistroMantencion(id: number): Promise<void> {
@@ -80,6 +84,7 @@ export async function descargarFichaMantencion(unidadId: number, formato: 'docx'
 }
 export const mantencionApi = {
   obtenerPlanesMantencion, obtenerPlanMantencion, crearPlanMantencion, actualizarPlanMantencion,
+  obtenerPlanesActivosUnidad,
   eliminarPlanMantencion, obtenerResumenMantencion, exportarPlanMantencion, importarPlanMantencion,
   obtenerRegistrosMantencion, obtenerRegistroMantencion, crearRegistroMantencion,
   actualizarRegistroMantencion, eliminarRegistroMantencion, descargarFichaMantencion,
