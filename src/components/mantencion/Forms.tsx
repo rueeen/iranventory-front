@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { mantencionApi } from '../../api/mantencion'
 import { inventarioApi } from '../../api/inventario'
 import { buscarProveedores } from '../../api/proveedores'
@@ -52,13 +52,22 @@ export function PlanForm({ plan, onClose }: { plan?: PlanMantencion; onClose: ()
   </Modal>
 }
 
-export function RegistroForm({ registro, unidadPlan, planId, onClose }: {
-  registro?: RegistroMantencion; unidadPlan?: UnidadPlan; planId?: number; onClose: () => void
+const etiquetasCamposFicha: Record<string, string> = {
+  marca: 'Marca',
+  modelo: 'Modelo',
+  numero_serie: 'N° de serie',
+  ubicacion: 'Ubicación',
+}
+
+export function RegistroForm({ registro, unidadPlan, planId, onClose, onSaved }: {
+  registro?: RegistroMantencion; unidadPlan?: UnidadPlan; planId?: number
+  onClose: () => void; onSaved?: (registro: RegistroMantencion) => void
 }) {
   const qc = useQueryClient()
   const [unidad, setUnidad] = useState<Unidad | null>(null)
   const [proveedor, setProveedor] = useState<Proveedor | null>(null)
-  const [form, setForm] = useState<RegistroMantencionInput>(() => ({
+  const [darDeBaja, setDarDeBaja] = useState(false)
+  const [form, setForm] = useState<Omit<RegistroMantencionInput, 'dar_de_baja'>>(() => ({
     unidad: registro?.unidad ?? unidadPlan?.id ?? 0, plan: registro?.plan ?? planId ?? null,
     tipo: registro?.tipo ?? 'PREVENTIVO', fecha_solicitud: registro?.fecha_solicitud ?? null,
     fecha_realizacion: registro?.fecha_realizacion ?? fechaHoy(), descripcion: registro?.descripcion ?? '',
@@ -66,31 +75,82 @@ export function RegistroForm({ registro, unidadPlan, planId, onClose }: {
     orden_compra_id: registro?.orden_compra?.id ?? null, numero_orden_compra: registro?.numero_orden_compra ?? '',
     costo: registro?.costo ?? '0', realizado_por: registro?.realizado_por ?? '', estado_resultante: registro?.estado_resultante ?? '',
   }))
+  const consultarPlanes = Boolean(form.unidad) && planId === undefined
+  const planesActivos = useQuery({
+    queryKey: queryKeys.planesActivosUnidad(form.unidad),
+    queryFn: () => mantencionApi.obtenerPlanesActivosUnidad(form.unidad),
+    enabled: consultarPlanes,
+  })
+  const planes = planesActivos.data ?? []
+  const planAutomatico = !registro && consultarPlanes && planes.length === 1 ? planes[0] : undefined
+  const planSeleccionado = form.plan ?? planAutomatico?.id ?? null
+  const planActual = registro?.plan
+  const camposFicha = (unidadPlan ?? registro?.unidad_detalle ?? unidad)?.campos_ficha_faltantes ?? []
+  const mostrarBaja = !registro && form.estado_resultante === 'MALO'
+  const esperandoPlanes = consultarPlanes && !registro && !planesActivos.isSuccess
   const mutation = useMutation({
-    mutationFn: () => registro ? mantencionApi.actualizarRegistroMantencion(registro.id, form) : mantencionApi.crearRegistroMantencion(form),
-    onSuccess: () => {
-      for (const key of [queryKeys.planesMantencion.all, queryKeys.registrosMantencion.all, queryKeys.unidades.all]) void qc.invalidateQueries({ queryKey: key })
+    mutationFn: () => {
+      const input = { ...form, plan: planSeleccionado }
+      if (registro) return mantencionApi.actualizarRegistroMantencion(registro.id, input)
+      return mantencionApi.crearRegistroMantencion({
+        ...input,
+        ...(mostrarBaja && darDeBaja ? { dar_de_baja: true } : {}),
+      })
+    },
+    onSuccess: (guardado) => {
+      for (const key of [queryKeys.planesMantencion.all, queryKeys.resumenMantencion(), queryKeys.registrosMantencion.all, queryKeys.unidades.all]) void qc.invalidateQueries({ queryKey: key })
+      if (!registro) onSaved?.(guardado)
       onClose()
     },
   })
   const errors = extractFieldErrors(mutation.error) ?? {}
-  function textField(key: 'descripcion' | 'empresa' | 'numero_orden_compra' | 'costo' | 'realizado_por', label: string, type = 'text') {
-    return <Field label={label} error={errors[key]}><input required={key === 'descripcion'} type={type} min={type === 'number' ? 0 : undefined} step={type === 'number' ? '0.01' : undefined} className={inputClass} value={form[key]} onChange={e => setForm(prev => ({ ...prev, [key]: e.target.value }))} /></Field>
+  function textField(key: 'empresa' | 'numero_orden_compra' | 'costo' | 'realizado_por', label: string, type = 'text') {
+    return <Field label={label} error={errors[key]}><input type={type} min={type === 'number' ? 0 : undefined} step={type === 'number' ? '0.01' : undefined} className={inputClass} value={form[key]} onChange={e => setForm(prev => ({ ...prev, [key]: e.target.value }))} /></Field>
   }
-  return <Modal title={registro ? 'Editar registro' : 'Nuevo registro'} onClose={onClose}>
-    <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (form.unidad) mutation.mutate() }}>
+  return <Modal title={registro ? 'Editar registro' : 'Nuevo registro'} onClose={() => {
+    if (!mutation.isPending) onClose()
+  }}>
+    <form className="space-y-4" onSubmit={e => {
+      e.preventDefault()
+      if (form.unidad && !esperandoPlanes && !mutation.isPending) mutation.mutate()
+    }}>
       <ErrorPanel error={mutation.error} />
       <div><span className="text-sm font-medium">Unidad</span>
         {unidadPlan ? <p>{unidadPlan.codigo_activo} · {unidadPlan.tipo_equipo_nombre}</p> : registro ? <p>{registro.unidad_detalle.codigo_activo ?? `#${registro.unidad}`} · {registro.unidad_detalle.tipo_equipo_nombre}</p> :
-          <AsyncCombobox<Unidad> value={form.unidad || null} selectedItem={unidad} placeholder="Buscar unidad por código o nombre" fetchOptions={buscarUnidades} getOptionId={u => u.id} getOptionLabel={etiquetaUnidad} onChange={(id, u) => { setUnidad(u); setForm(prev => ({ ...prev, unidad: id ?? 0 })) }} />}
+          <AsyncCombobox<Unidad> value={form.unidad || null} selectedItem={unidad} placeholder="Buscar unidad por código o nombre" fetchOptions={buscarUnidades} getOptionId={u => u.id} getOptionLabel={etiquetaUnidad} onChange={(id, u) => { setUnidad(u); setForm(prev => ({ ...prev, unidad: id ?? 0, plan: null })) }} />}
         {errors.unidad ? <p className="text-sm text-red-600">{errors.unidad.join(' ')}</p> : null}
+        {camposFicha.length > 0 ? (
+          <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            La Ficha saldrá con campos en blanco: {camposFicha.map(campo => etiquetasCamposFicha[campo] ?? campo).join(', ')}. Complétalos en Inventario → Unidades.
+          </p>
+        ) : null}
       </div>
-      {form.plan ? <p className="text-sm text-slate-500">Plan #{form.plan}</p> : null}
+      {planId !== undefined ? <p className="text-sm text-slate-500">Plan #{planId}</p> : null}
+      {consultarPlanes && planesActivos.isPending ? <p role="status" className="text-sm text-slate-500">Cargando planes activos…</p> : null}
+      {consultarPlanes && planesActivos.isError ? (
+        <div>
+          <ErrorPanel error={planesActivos.error} />
+          <button type="button" className="text-sm underline" onClick={() => void planesActivos.refetch()}>Reintentar carga de planes</button>
+        </div>
+      ) : null}
+      {consultarPlanes && (registro || planes.length > 1) ? (
+        <Field label="Plan de mantención" error={errors.plan}>
+          <select className={inputClass} value={planSeleccionado ?? ''} onChange={e => setForm(prev => ({ ...prev, plan: e.target.value ? Number(e.target.value) : null }))}>
+            <option value="">Sin plan</option>
+            {planActual != null && !planes.some(p => p.id === planActual) ? <option value={planActual}>Plan actual #{planActual}</option> : null}
+            {planes.map(p => <option key={p.id} value={p.id}>{p.actividad} · {etiquetasFrecuencia[p.frecuencia]}</option>)}
+          </select>
+        </Field>
+      ) : null}
+      {planAutomatico ? <p className="text-sm text-slate-500">Plan de mantención: {planAutomatico.actividad} · {etiquetasFrecuencia[planAutomatico.frecuencia]}</p> : null}
+      {consultarPlanes && !registro && planesActivos.isSuccess && planes.length === 0 ? (
+        <p className="text-sm text-slate-500">Esta unidad no tiene planes activos; el registro quedará sin plan.</p>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Tipo" error={errors.tipo}><select className={inputClass} value={form.tipo} onChange={e => setForm(prev => ({ ...prev, tipo: e.target.value as RegistroMantencionInput['tipo'] }))}>{Object.entries(etiquetasTipoMantencion).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         <Field label="Fecha de solicitud" error={errors.fecha_solicitud}><input type="date" className={inputClass} value={form.fecha_solicitud ?? ''} onChange={e => setForm(prev => ({ ...prev, fecha_solicitud: e.target.value || null }))} /></Field>
         <Field label="Fecha de realización" error={errors.fecha_realizacion}><input required type="date" max={fechaHoy()} className={inputClass} value={form.fecha_realizacion} onChange={e => setForm(prev => ({ ...prev, fecha_realizacion: e.target.value }))} /></Field>
-        {textField('descripcion', 'Descripción')}
+        <Field label="Descripción" error={errors.descripcion}><textarea required rows={3} className={inputClass} value={form.descripcion} onChange={e => setForm(prev => ({ ...prev, descripcion: e.target.value }))} /></Field>
         {textField('empresa', 'Empresa')}
         <div><span className="text-sm font-medium">Proveedor (opcional)</span>
           {registro?.proveedor && !proveedor && form.proveedor_id ? <p className="text-xs text-slate-500">Actual: {registro.proveedor.nombre}</p> : null}
@@ -102,11 +162,29 @@ export function RegistroForm({ registro, unidadPlan, planId, onClose }: {
         {textField('numero_orden_compra', 'Número de OC')}
         {textField('costo', 'Costo', 'number')}
         {textField('realizado_por', 'Realizado por')}
-        <Field label="Estado resultante" error={errors.estado_resultante}><select className={inputClass} value={form.estado_resultante} onChange={e => setForm(prev => ({ ...prev, estado_resultante: e.target.value as RegistroMantencionInput['estado_resultante'] }))}>
+        <Field label="Estado resultante" error={errors.estado_resultante}><select className={inputClass} value={form.estado_resultante} onChange={e => {
+          setDarDeBaja(false)
+          setForm(prev => ({ ...prev, estado_resultante: e.target.value as RegistroMantencionInput['estado_resultante'] }))
+        }}>
           <option value="">Sin cambio</option><option value="BUENO">Bueno</option><option value="REPARABLE">Reparable</option><option value="MALO">Malo</option>
         </select></Field>
       </div>
-      <button className={primaryClass} disabled={mutation.isPending || !form.unidad}>{mutation.isPending ? 'Guardando...' : 'Guardar registro'}</button>
+      {mostrarBaja ? (
+        <fieldset className="space-y-2 text-sm" aria-describedby={errors.dar_de_baja ? 'dar-de-baja-error' : undefined}>
+          <legend className="font-medium">Situación de la unidad</legend>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="dar_de_baja" checked={!darDeBaja} onChange={() => setDarDeBaja(false)} />
+            Dejar en reparación (requiere revisión)
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="dar_de_baja" checked={darDeBaja} onChange={() => setDarDeBaja(true)} />
+            Dar de baja el equipo
+          </label>
+          {darDeBaja ? <p className="text-red-600">La unidad quedará De baja y ya no aparecerá como disponible.</p> : null}
+          {errors.dar_de_baja ? <p id="dar-de-baja-error" className="text-red-600">{errors.dar_de_baja.join(' ')}</p> : null}
+        </fieldset>
+      ) : null}
+      <button className={primaryClass} disabled={mutation.isPending || !form.unidad || esperandoPlanes}>{mutation.isPending ? 'Guardando...' : 'Guardar registro'}</button>
     </form>
   </Modal>
 }

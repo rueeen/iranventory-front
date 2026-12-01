@@ -21,6 +21,7 @@ export type Unidad = DatosTecnicosUnidad & {
   situacion: SituacionUnidad
   ubicacion: Ubicacion | null
   requiere_revision: boolean
+  campos_ficha_faltantes: string[]
 }
 
 export type UnidadInput = DatosTecnicosUnidad & {
