@@ -18,6 +18,7 @@ import { PrestamoDetalleModal } from '../components/PrestamoDetalleModal'
 import { BotonSolicitudEfc } from '../components/documentos/BotonSolicitudEfc'
 import { inventarioApi } from '../api/inventario'
 import { prestamosApi } from '../api/prestamos'
+import { buscarDocentes, type DocenteOpcion } from '../api/usuarios'
 import { useAuth, tieneRol } from '../features/auth/AuthContext'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { queryKeys } from '../lib/queryKeys'
@@ -33,7 +34,7 @@ import {
   obtenerUsernameSolicitante,
   type AccionPrestamo,
 } from '../lib/prestamos'
-import { extractApiErrorMessage } from '../types/api'
+import { extractApiErrorMessage, extractFieldErrors } from '../types/api'
 import type { TipoEquipo } from '../types/catalogo'
 import type { Unidad } from '../types/inventario'
 import type {
@@ -56,6 +57,8 @@ type SolicitudFormState = {
   fechaDevolucionComprometida: string
   asignaturaId: string
   numeroGrupos: string
+  docenteResponsableId: number | null
+  docenteResponsable: DocenteOpcion | null
   observaciones: string
   detalles: SolicitudDetalleForm[]
 }
@@ -79,6 +82,8 @@ function crearEstadoSolicitudInicial(): SolicitudFormState {
     fechaDevolucionComprometida: '',
     asignaturaId: '',
     numeroGrupos: '',
+    docenteResponsableId: null,
+    docenteResponsable: null,
     observaciones: '',
     detalles: [{ ...detalleVacio }],
   }
@@ -100,12 +105,15 @@ function obtenerUnidadesDisponibles(detalle: SolicitudDetalleForm, unidades: Uni
   )
 }
 
-function crearPayloadSolicitud(form: SolicitudFormState): PrestamoInput {
+function crearPayloadSolicitud(form: SolicitudFormState, esAlumno: boolean): PrestamoInput {
   return {
     asignatura_id: form.asignaturaId ? Number(form.asignaturaId) : null,
     fecha_requerida: form.fechaRequerida || null,
     fecha_devolucion_comprometida: form.fechaDevolucionComprometida || null,
     numero_grupos: form.numeroGrupos ? Number(form.numeroGrupos) : null,
+    ...(esAlumno && form.docenteResponsableId !== null
+      ? { docente_responsable_id: form.docenteResponsableId }
+      : {}),
     observaciones: form.observaciones.trim(),
     detalles: form.detalles.map((detalle) => {
       const tipo = obtenerTipoEquipo(detalle)
@@ -183,6 +191,8 @@ function ErrorAlert({ message }: { message: string }) {
 
 function SolicitudPrestamoForm({ unidades }: { unidades: Unidad[] }) {
   const queryClient = useQueryClient()
+  const { usuario } = useAuth()
+  const esAlumno = tieneRol(usuario, ['ALUMNO'])
   const [form, setForm] = useState<SolicitudFormState>(() => crearEstadoSolicitudInicial())
   const [error, setError] = useState<string | null>(null)
 
@@ -200,6 +210,8 @@ function SolicitudPrestamoForm({ unidades }: { unidades: Unidad[] }) {
     },
     onError: (mutationError) => setError(extractApiErrorMessage(mutationError)),
   })
+  const erroresCampos = extractFieldErrors(crearMutation.error)
+  const erroresDocente = erroresCampos?.docente_responsable_id ?? erroresCampos?.docente_responsable
 
   function actualizarDetalle(index: number, patch: Partial<SolicitudDetalleForm>) {
     setForm((prev) => ({
@@ -231,7 +243,7 @@ function SolicitudPrestamoForm({ unidades }: { unidades: Unidad[] }) {
     }
 
     setError(null)
-    crearMutation.mutate(crearPayloadSolicitud(form))
+    crearMutation.mutate(crearPayloadSolicitud(form, esAlumno))
   }
 
   return (
@@ -287,6 +299,31 @@ function SolicitudPrestamoForm({ unidades }: { unidades: Unidad[] }) {
           </select>
         </label>
       </div>
+
+      {esAlumno ? (
+        <div className="max-w-sm space-y-2">
+          <label className="text-sm font-medium text-slate-700" htmlFor="docente-responsable-prestamo">
+            Docente responsable
+          </label>
+          <AsyncCombobox<DocenteOpcion>
+            key={crearMutation.data?.id}
+            id="docente-responsable-prestamo"
+            fetchOptions={buscarDocentes}
+            getOptionId={(docente) => docente.id}
+            getOptionLabel={(docente) => docente.nombre}
+            onChange={(id, docente) => setForm((prev) => ({
+              ...prev,
+              docenteResponsableId: id,
+              docenteResponsable: docente,
+            }))}
+            placeholder="Buscar docente por nombre"
+            selectedItem={form.docenteResponsable}
+            value={form.docenteResponsableId}
+          />
+          <p className="text-sm text-slate-500">Aparece como DOCENTE en la Solicitud EFC.</p>
+          {erroresDocente?.length ? <p role="alert" className="text-sm text-red-600">{erroresDocente.join(' ')}</p> : null}
+        </div>
+      ) : null}
 
       <label className="block max-w-sm">
         <span className="text-sm font-medium text-slate-700">Nº de grupos de trabajo</span>
