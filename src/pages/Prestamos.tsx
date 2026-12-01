@@ -206,6 +206,7 @@ function SolicitudPrestamoForm({ unidades }: { unidades: Unidad[] }) {
     mutationFn: (input: PrestamoInput) => prestamosApi.crearPrestamo(input),
     onSuccess: () => {
       setForm(crearEstadoSolicitudInicial())
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notificaciones.resumen() })
       setError(null)
       void queryClient.invalidateQueries({ queryKey: queryKeys.prestamos.all })
     },
@@ -479,7 +480,18 @@ export function Prestamos() {
   const [busqueda, setBusqueda] = useState('')
   const [estado, setEstado] = useState<EstadoPrestamo | ''>('')
   const [page, setPage] = useState(1)
-  const [prestamoSeleccionadoId, setPrestamoSeleccionadoId] = useState<number | null>(null)
+  const prestamoParam = searchParams.get('prestamo')
+  const prestamoId = Number(prestamoParam)
+  const prestamoSeleccionadoId = prestamoParam && /^\d+$/.test(prestamoParam) && Number.isSafeInteger(prestamoId) && prestamoId > 0 ? prestamoId : null
+
+  function seleccionarPrestamo(id: number | null) {
+    setSearchParams(actual => {
+      const siguiente = new URLSearchParams(actual)
+      if (id === null) siguiente.delete('prestamo')
+      else siguiente.set('prestamo', String(id))
+      return siguiente
+    }, { replace: id === null })
+  }
   const [accionPendiente, setAccionPendiente] = useState<AccionPendiente | null>(null)
   const [accionError, setAccionError] = useState<string | null>(null)
   const busquedaDebounced = useDebouncedValue(busqueda, 300)
@@ -742,7 +754,7 @@ export function Prestamos() {
                     <div className="flex flex-wrap items-start gap-2">
                       <button
                         className={`rounded-2xl px-4 py-2 text-sm font-semibold transition ${clasesInacap.botonPrimario}`}
-                        onClick={() => setPrestamoSeleccionadoId(prestamo.id)}
+                        onClick={() => seleccionarPrestamo(prestamo.id)}
                         type="button"
                       >
                         Ver
@@ -796,7 +808,7 @@ export function Prestamos() {
         accionError={accionError}
         accionPendiente={accionPendiente}
         onAccion={ejecutarAccion}
-        onClose={() => setPrestamoSeleccionadoId(null)}
+        onClose={() => seleccionarPrestamo(null)}
         onRegistrarDevolucion={ejecutarRegistroDevolucion}
         puedeGestionar={puedeGestionar}
         prestamoId={prestamoSeleccionadoId}

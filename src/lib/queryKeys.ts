@@ -1,3 +1,4 @@
+import type { FiltrosNotificaciones } from '../types/notificaciones'
 import type { FiltrosKardex } from '../types/kardex'
 import type { ListParams } from '../types/api'
 
@@ -32,6 +33,15 @@ export const queryKeys = {
   proveedores: resourceKeys('proveedores'),
   prestamos: resourceKeys('prestamos'),
   prestamosResumenAtrasos: () => ['prestamos', 'resumen-atrasos'] as const,
+  notificaciones: {
+    all: ['notificaciones'] as const,
+    listas: (usuarioId: number) => ['notificaciones', 'lista', usuarioId] as const,
+    lista: (filtros: FiltrosNotificaciones, usuarioId: number | undefined) =>
+      ['notificaciones', 'lista', usuarioId, filtros] as const,
+    resumen: (usuarioId?: number) => usuarioId === undefined
+      ? ['notificaciones', 'resumen'] as const
+      : ['notificaciones', 'resumen', usuarioId] as const,
+  },
   usuarios: resourceKeys('usuarios'),
   dashboard: {
     all: ['dashboard'] as const,

@@ -27,7 +27,11 @@ export function PlanForm({ plan, onClose }: { plan?: PlanMantencion; onClose: ()
   }))
   const mutation = useMutation({
     mutationFn: () => plan ? mantencionApi.actualizarPlanMantencion(plan.id, form) : mantencionApi.crearPlanMantencion(form),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: queryKeys.planesMantencion.all }); onClose() },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.planesMantencion.all })
+      void qc.invalidateQueries({ queryKey: queryKeys.notificaciones.resumen() })
+      onClose()
+    },
   })
   const errors = extractFieldErrors(mutation.error) ?? {}
   function submit(e: FormEvent) { e.preventDefault(); if (form.unidad_id) mutation.mutate() }

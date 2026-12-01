@@ -1,3 +1,4 @@
+import { CampanaNotificaciones } from '../../features/notificaciones/CampanaNotificaciones'
 import { useAuth } from '../../features/auth/AuthContext'
 import { clasesInacap } from '../../lib/theme'
 import type { Usuario } from '../../types/auth'
@@ -25,9 +26,12 @@ export function Header() {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2">
-            <p className="text-sm font-semibold text-slate-900">{getUserDisplayName(usuario)}</p>
-            <p className="text-xs uppercase tracking-wider text-slate-500">Rol: {usuario?.rol}</p>
+          <div className="relative flex items-center gap-3">
+            <CampanaNotificaciones />
+            <div className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2">
+              <p className="text-sm font-semibold text-slate-900">{getUserDisplayName(usuario)}</p>
+              <p className="text-xs uppercase tracking-wider text-slate-500">Rol: {usuario?.rol}</p>
+            </div>
           </div>
 
           <button
