@@ -10,6 +10,12 @@ export type UsuariosFiltros = {
   page?: number
 }
 
+export type DocenteOpcion = { id: number; nombre: string }
+
+export function buscarDocentes(search: string): Promise<DocenteOpcion[]> {
+  return fetchAllPages<DocenteOpcion>('/api/docentes/', { search: search.trim() })
+}
+
 function construirParams(filtros?: UsuariosFiltros): ListParams {
   const params: ListParams = {}
   const busqueda = filtros?.busqueda?.trim()

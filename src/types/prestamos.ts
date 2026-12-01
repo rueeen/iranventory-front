@@ -58,7 +58,7 @@ export type PrestamoInput = {
   asignatura_id?: number | null
   fecha_requerida?: string | null
   numero_grupos?: number | null
-  docente_responsable?: number | null
+  docente_responsable_id?: number | null
   fecha_devolucion_comprometida?: string | null
   observaciones?: string
   detalles?: DetallePrestamoInput[]
