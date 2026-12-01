@@ -15,6 +15,7 @@ import {
 import { catalogoApi } from '../api/catalogo'
 import { AsyncCombobox } from '../components/AsyncCombobox'
 import { PrestamoDetalleModal } from '../components/PrestamoDetalleModal'
+import { BotonSolicitudEfc } from '../components/documentos/BotonSolicitudEfc'
 import { inventarioApi } from '../api/inventario'
 import { prestamosApi } from '../api/prestamos'
 import { useAuth, tieneRol } from '../features/auth/AuthContext'
@@ -54,6 +55,7 @@ type SolicitudFormState = {
   fechaRequerida: string
   fechaDevolucionComprometida: string
   asignaturaId: string
+  numeroGrupos: string
   observaciones: string
   detalles: SolicitudDetalleForm[]
 }
@@ -76,6 +78,7 @@ function crearEstadoSolicitudInicial(): SolicitudFormState {
     fechaRequerida: '',
     fechaDevolucionComprometida: '',
     asignaturaId: '',
+    numeroGrupos: '',
     observaciones: '',
     detalles: [{ ...detalleVacio }],
   }
@@ -102,6 +105,7 @@ function crearPayloadSolicitud(form: SolicitudFormState): PrestamoInput {
     asignatura_id: form.asignaturaId ? Number(form.asignaturaId) : null,
     fecha_requerida: form.fechaRequerida || null,
     fecha_devolucion_comprometida: form.fechaDevolucionComprometida || null,
+    numero_grupos: form.numeroGrupos ? Number(form.numeroGrupos) : null,
     observaciones: form.observaciones.trim(),
     detalles: form.detalles.map((detalle) => {
       const tipo = obtenerTipoEquipo(detalle)
@@ -119,7 +123,12 @@ function crearPayloadSolicitud(form: SolicitudFormState): PrestamoInput {
 
 function validarSolicitud(form: SolicitudFormState): string | null {
   if (!form.fechaRequerida) {
-    return 'Ingresa la fecha requerida del préstamo.'
+    return 'Ingresa la fecha y hora de la clase.'
+  }
+
+  const numeroGrupos = Number(form.numeroGrupos)
+  if (form.numeroGrupos && (!Number.isSafeInteger(numeroGrupos) || numeroGrupos < 1)) {
+    return 'Ingresa un número entero de grupos de trabajo mayor o igual a 1.'
   }
 
   if (!form.fechaDevolucionComprometida) {
@@ -244,7 +253,7 @@ function SolicitudPrestamoForm({ unidades }: { unidades: Unidad[] }) {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">Fecha requerida</span>
+          <span className="text-sm font-medium text-slate-700">Fecha y hora de la clase</span>
           <input
             className={`mt-2 w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:ring-4 ${clasesInacap.focoMarca}`}
             onChange={(event) => setForm((prev) => ({ ...prev, fechaRequerida: event.target.value }))}
@@ -278,6 +287,18 @@ function SolicitudPrestamoForm({ unidades }: { unidades: Unidad[] }) {
           </select>
         </label>
       </div>
+
+      <label className="block max-w-sm">
+        <span className="text-sm font-medium text-slate-700">Nº de grupos de trabajo</span>
+        <input
+          className={`mt-2 w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:ring-4 ${clasesInacap.focoMarca}`}
+          min={1}
+          step={1}
+          type="number"
+          value={form.numeroGrupos}
+          onChange={(event) => setForm((prev) => ({ ...prev, numeroGrupos: event.target.value }))}
+        />
+      </label>
 
       <label className="block">
         <span className="text-sm font-medium text-slate-700">Observaciones</span>
@@ -680,13 +701,19 @@ export function Prestamos() {
                   </td>
                   <td className="px-5 py-4 text-slate-600">{prestamo.detalles?.length ?? 0}</td>
                   <td className="px-5 py-4">
-                    <button
-                      className={`rounded-2xl px-4 py-2 text-sm font-semibold transition ${clasesInacap.botonPrimario}`}
-                      onClick={() => setPrestamoSeleccionadoId(prestamo.id)}
-                      type="button"
-                    >
-                      Ver
-                    </button>
+                    <div className="flex flex-wrap items-start gap-2">
+                      <button
+                        className={`rounded-2xl px-4 py-2 text-sm font-semibold transition ${clasesInacap.botonPrimario}`}
+                        onClick={() => setPrestamoSeleccionadoId(prestamo.id)}
+                        type="button"
+                      >
+                        Ver
+                      </button>
+                      <BotonSolicitudEfc
+                        prestamoId={prestamo.id}
+                        className={`rounded-xl px-2.5 py-2 text-xs font-semibold transition disabled:opacity-50 ${clasesInacap.botonSecundario}`}
+                      />
+                    </div>
                   </td>
                 </tr>
               ))}

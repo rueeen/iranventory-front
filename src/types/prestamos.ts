@@ -37,6 +37,11 @@ export type Prestamo = {
   estado: EstadoPrestamo
   fecha_solicitud: string
   fecha_requerida: string | null
+  numero_grupos: number | null
+  docente_responsable: number | null
+  docente_responsable_nombre: string | null
+  fecha_entrega: string | null
+  fecha_recepcion: string | null
   fecha_devolucion_comprometida: string | null
   esta_atrasado: boolean
   dias_atraso: number | null
@@ -52,6 +57,8 @@ export type Prestamo = {
 export type PrestamoInput = {
   asignatura_id?: number | null
   fecha_requerida?: string | null
+  numero_grupos?: number | null
+  docente_responsable?: number | null
   fecha_devolucion_comprometida?: string | null
   observaciones?: string
   detalles?: DetallePrestamoInput[]
