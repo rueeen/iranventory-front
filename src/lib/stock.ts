@@ -6,6 +6,7 @@ export async function invalidarStock(queryClient: QueryClient): Promise<void> {
     queryClient.invalidateQueries({ queryKey: queryKeys.tiposEquipo.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.unidades.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.movimientosStock.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.notificaciones.resumen() }),
   ])
 }
 

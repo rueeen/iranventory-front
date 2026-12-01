@@ -1,10 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
-import { obtenerResumenMantencion } from '../../api/mantencion'
-import { obtenerResumenAtrasos } from '../../api/prestamos'
-import { queryKeys } from '../../lib/queryKeys'
 import { NavLink } from 'react-router-dom'
 
 import { useAuth, tieneRol } from '../../features/auth/AuthContext'
+import { useResumenNotificaciones } from '../../features/notificaciones/useResumenNotificaciones'
 import { clasesInacap } from '../../lib/theme'
 import type { Rol } from '../../types/auth'
 
@@ -59,19 +56,14 @@ const menuItems: MenuItem[] = [
 
 export function Sidebar() {
   const { usuario } = useAuth()
-  const resumenQuery = useQuery({
-    queryKey: queryKeys.prestamosResumenAtrasos(),
-    queryFn: obtenerResumenAtrasos,
-    staleTime: 60_000,
-  })
-  const atrasados = resumenQuery.isSuccess ? resumenQuery.data.atrasados : 0
-  const mantencionQuery = useQuery({
-    queryKey: queryKeys.resumenMantencion(),
-    queryFn: obtenerResumenMantencion,
-    staleTime: 60_000,
-    enabled: tieneRol(usuario, ['PANOLERO', 'DIRECTOR']),
-  })
-  const vencidos = mantencionQuery.isSuccess ? mantencionQuery.data.vencidos : 0
+  const esStaff = tieneRol(usuario, ['PANOLERO', 'DIRECTOR'])
+  const contadores = useResumenNotificaciones().data?.contadores
+  const atrasados = contadores?.prestamos_atrasados ?? 0
+  const vencidos = contadores?.mantenciones_vencidas ?? 0
+  const porAtender = (contadores?.solicitudes_pendientes ?? 0) + (contadores?.por_preparar ?? 0)
+  const stockBajo = contadores?.stock_bajo ?? 0
+  const requierenRevision = contadores?.requieren_revision ?? 0
+  const alertasInventario = stockBajo + requierenRevision
   const visibleItems = menuItems.filter((item) => usuario && item.roles.includes(usuario.rol))
 
   return (
@@ -104,6 +96,16 @@ export function Sidebar() {
             {item.to === '/prestamos' && atrasados > 0 ? (
               <span aria-label={`${atrasados} préstamos atrasados`} className={`ml-2 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${clasesInacap.chipError}`}>
                 {atrasados}
+              </span>
+            ) : null}
+            {esStaff && item.to === '/prestamos' && porAtender > 0 ? (
+              <span aria-label={`${porAtender} solicitudes por atender`} className={`ml-2 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${clasesInacap.chipAdvertencia}`}>
+                {porAtender}
+              </span>
+            ) : null}
+            {esStaff && item.to === '/inventario' && alertasInventario > 0 ? (
+              <span aria-label={`${stockBajo} con stock bajo, ${requierenRevision} requieren revisión`} className={`ml-2 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${clasesInacap.chipAdvertencia}`}>
+                {alertasInventario}
               </span>
             ) : null}
           </NavLink>
