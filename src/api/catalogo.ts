@@ -1,4 +1,5 @@
 import { client } from './client'
+import { descargarBlob, leerErrorBlob } from '../lib/descargas'
 import { fetchAllPages, obtenerListaDesdeRespuesta, esRespuestaPaginada, type ListResponse } from './pagination'
 import type { ListParams } from '../types/api'
 import type { Asignatura, Carrera, Categoria, ResumenImportacion, TipoEquipo, TipoEquipoInput, Ubicacion } from '../types/catalogo'
@@ -56,6 +57,21 @@ export async function importarEstandar(archivo: File): Promise<ResumenImportacio
   return data
 }
 
+export async function exportarInventarioOficial(filtros?: { ubicacion?: number; categoria?: number }): Promise<void> {
+  try {
+    const { data, headers } = await client.get<Blob>('/api/tipos-equipo/exportar-inventario/', {
+      params: filtros,
+      responseType: 'blob',
+    })
+    const fecha = new Date().toISOString().slice(0, 10)
+    descargarBlob(data, headers['content-disposition'], `Inventario_Laboratorio_${fecha}.xlsx`)
+  } catch (error) {
+    const body = await leerErrorBlob(error)
+    if (body?.detail) throw new Error(body.detail)
+    throw error
+  }
+}
+
 export const catalogoApi = {
   obtenerCategorias,
   obtenerCarreras,
@@ -66,4 +82,5 @@ export const catalogoApi = {
   crearTipoEquipo,
   actualizarTipoEquipo,
   importarEstandar,
+  exportarInventarioOficial,
 }
