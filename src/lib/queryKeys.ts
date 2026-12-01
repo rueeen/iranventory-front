@@ -1,3 +1,4 @@
+import type { FiltrosKardex } from '../types/kardex'
 import type { ListParams } from '../types/api'
 
 function resourceKeys(resource: string) {
@@ -20,6 +21,10 @@ export const queryKeys = {
   carreras: resourceKeys('carreras'),
   asignaturas: resourceKeys('asignaturas'),
   ubicaciones: resourceKeys('ubicaciones'),
+  movimientosStock: {
+    all: ['movimientosStock'] as const,
+    list: (filtros: FiltrosKardex, page: number) => ['movimientosStock', 'list', filtros, page] as const,
+  },
   tiposEquipo: resourceKeys('tiposEquipo'),
   unidades: resourceKeys('unidades'),
   ordenesCompra: resourceKeys('ordenesCompra'),

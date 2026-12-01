@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { importarPlanMantencion } from '../../api/mantencion'
+import { invalidarStock } from '../../lib/stock'
 import { queryKeys } from '../../lib/queryKeys'
 import type { ResumenImportacionPlan } from '../../types/mantencion'
 import { ErrorPanel, Modal, buttonClass, primaryClass } from './Shared'
@@ -19,7 +20,8 @@ export function ImportarPlan({ onClose }: { onClose: () => void }) {
       setResultado(data)
       setSimulacion(args.simular && data.simulado ? { archivo: args.archivo, crear: args.crear } : null)
       if (!args.simular) {
-        for (const key of [queryKeys.planesMantencion.all, queryKeys.unidades.all, queryKeys.tiposEquipo.all]) void qc.invalidateQueries({ queryKey: key })
+        void qc.invalidateQueries({ queryKey: queryKeys.planesMantencion.all })
+        void invalidarStock(qc)
       }
     },
     onError: () => setSimulacion(null),

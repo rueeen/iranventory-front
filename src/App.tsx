@@ -6,6 +6,7 @@ import { Mantencion } from './pages/Mantencion'
 import { Home } from './pages/Home'
 import { Compras } from './pages/Compras'
 import { Login } from './pages/Login'
+import { Kardex } from './pages/Kardex'
 import { Inventario } from './pages/Inventario'
 import { ImportarEstandar } from './pages/ImportarEstandar'
 import { NotFound } from './pages/NotFound'
@@ -44,6 +45,7 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="/kardex" element={<ProtectedRoute roles={STAFF_ROLES} redirectSinPermiso="/"><Kardex /></ProtectedRoute>} />
         <Route path="/mantencion" element={<ProtectedRoute roles={STAFF_ROLES}><Mantencion /></ProtectedRoute>} />
         <Route
           path="/catalogo/importar-estandar"

@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { catalogoApi } from '../api/catalogo'
+import { invalidarStock } from '../lib/stock'
 import { queryKeys } from '../lib/queryKeys'
 import { clasesInacap } from '../lib/theme'
 import { extractApiErrorMessage } from '../types/api'
@@ -137,7 +138,7 @@ export function ImportarEstandar() {
       setUltimoResumen(resumen)
       setArchivo(null)
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.tiposEquipo.all }),
+        invalidarStock(queryClient),
         queryClient.invalidateQueries({ queryKey: queryKeys.asignaturas.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
       ])

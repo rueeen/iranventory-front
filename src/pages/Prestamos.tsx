@@ -21,6 +21,7 @@ import { prestamosApi } from '../api/prestamos'
 import { buscarDocentes, type DocenteOpcion } from '../api/usuarios'
 import { useAuth, tieneRol } from '../features/auth/AuthContext'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { invalidarStock } from '../lib/stock'
 import { queryKeys } from '../lib/queryKeys'
 import { clasesInacap } from '../lib/theme'
 import {
@@ -559,7 +560,7 @@ export function Prestamos() {
       setAccionError(null)
       void queryClient.invalidateQueries({ queryKey: queryKeys.prestamos.all })
       void queryClient.invalidateQueries({ queryKey: queryKeys.prestamos.detail(variables.prestamo.id) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.unidades.all })
+      void invalidarStock(queryClient)
     },
     onError: (mutationError) => setAccionError(extractApiErrorMessage(mutationError)),
     onSettled: () => setAccionPendiente(null),

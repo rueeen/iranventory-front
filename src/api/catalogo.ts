@@ -32,6 +32,11 @@ export function obtenerTiposEquipo(params?: ListParams): Promise<TipoEquipo[]> {
   return obtenerResultadosCatalogo<TipoEquipo>('/api/tipos-equipo/', params)
 }
 
+export async function obtenerTipoEquipo(id: number): Promise<TipoEquipo> {
+  const { data } = await client.get<TipoEquipo>(`/api/tipos-equipo/${id}/`)
+  return data
+}
+
 export function buscarTiposEquipo(search: string): Promise<TipoEquipo[]> {
   return obtenerResultadosCatalogo<TipoEquipo>('/api/tipos-equipo/', { search })
 }
@@ -41,7 +46,7 @@ export async function crearTipoEquipo(input: TipoEquipoInput): Promise<TipoEquip
   return data
 }
 
-export async function actualizarTipoEquipo(id: number, input: TipoEquipoInput): Promise<TipoEquipo> {
+export async function actualizarTipoEquipo(id: number, input: Omit<TipoEquipoInput, 'stock_granel'>): Promise<TipoEquipo> {
   const { data } = await client.put<TipoEquipo>(`/api/tipos-equipo/${id}/`, input)
   return data
 }
@@ -78,6 +83,7 @@ export const catalogoApi = {
   obtenerAsignaturas,
   obtenerUbicaciones,
   obtenerTiposEquipo,
+  obtenerTipoEquipo,
   buscarTiposEquipo,
   crearTipoEquipo,
   actualizarTipoEquipo,

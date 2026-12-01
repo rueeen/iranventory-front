@@ -8,9 +8,10 @@ import type { Rol } from '../types/auth'
 type ProtectedRouteProps = {
   children: ReactNode
   roles?: Rol[]
+  redirectSinPermiso?: string
 }
 
-export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
+export function ProtectedRoute({ children, roles, redirectSinPermiso }: ProtectedRouteProps) {
   const { usuario, isAuthenticated, isLoading } = useAuth()
   const location = useLocation()
 
@@ -30,6 +31,7 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
   }
 
   if (roles && !tieneRol(usuario, roles)) {
+    if (redirectSinPermiso) return <Navigate replace to={redirectSinPermiso} />
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F3F4F6] px-6 text-center text-slate-900">
         <p className={`text-sm font-semibold uppercase tracking-widest ${clasesInacap.textoMarca}`}>403</p>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { catalogoApi } from '../api/catalogo'
@@ -8,6 +9,7 @@ import { AsyncCombobox } from '../components/AsyncCombobox'
 import { tieneRol, useAuth } from '../features/auth/AuthContext'
 import { calcularTotalesOrdenCompra, formatearCLP } from '../lib/moneda'
 import { generarPdfOrdenCompra } from '../lib/pdfOrdenCompra'
+import { invalidarStock } from '../lib/stock'
 import { queryKeys } from '../lib/queryKeys'
 import { clasesInacap } from '../lib/theme'
 import { extractApiErrorMessage, type Paginated } from '../types/api'
@@ -661,7 +663,10 @@ function OrdenCompraCard({
 export function Compras() {
   const { usuario } = useAuth()
   const queryClient = useQueryClient()
-  const [busqueda, setBusqueda] = useState('')
+  const [url] = useSearchParams()
+  const busquedaInicial = url.get('search') ?? ''
+  const [busqueda, setBusqueda] = useState(busquedaInicial)
+  useEffect(() => { setBusqueda(busquedaInicial) }, [busquedaInicial])
   const [estado, setEstado] = useState<EstadoOrdenCompra | ''>('')
   const [ordenFormMode, setOrdenFormMode] = useState<OrdenFormMode | null>(null)
   const [ordenForm, setOrdenForm] = useState<OrdenFormState>(crearOrdenFormState())
@@ -713,8 +718,7 @@ export function Compras() {
   }
 
   const invalidateInventarioDashboard = () => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.tiposEquipo.lists() })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.unidades.lists() })
+    void invalidarStock(queryClient)
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all })
   }
 
