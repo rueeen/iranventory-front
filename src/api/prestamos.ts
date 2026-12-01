@@ -1,4 +1,5 @@
 import { client } from './client'
+import { descargarBlob } from '../lib/descargas'
 import type { ListParams, Paginated } from '../types/api'
 import type { EstadoPrestamo, Prestamo, PrestamoInput, ResumenAtrasos } from '../types/prestamos'
 
@@ -59,9 +60,18 @@ export async function obtenerResumenAtrasos(): Promise<ResumenAtrasos> {
   return data
 }
 
+export async function descargarSolicitudEfc(id: number, formato: 'docx' | 'pdf'): Promise<void> {
+  const { data, headers } = await client.get<Blob>(`/api/prestamos/${id}/solicitud/`, {
+    params: { formato },
+    responseType: 'blob',
+  })
+  descargarBlob(data, headers['content-disposition'], `Solicitud_EFC_${id}.${formato}`)
+}
+
 export const prestamosApi = {
   obtenerResumenAtrasos,
   obtenerPrestamos,
   obtenerPrestamo,
   crearPrestamo,
+  descargarSolicitudEfc,
 }

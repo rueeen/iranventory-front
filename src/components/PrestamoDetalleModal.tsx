@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as Reac
 import { useQuery } from '@tanstack/react-query'
 
 import { prestamosApi } from '../api/prestamos'
+import { BotonSolicitudEfc } from './documentos/BotonSolicitudEfc'
 import { queryKeys } from '../lib/queryKeys'
 import { clasesInacap } from '../lib/theme'
 import {
@@ -399,11 +400,14 @@ export function PrestamoDetalleModal({
         tabIndex={-1}
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white/95 p-6 backdrop-blur">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-widest text-[#E30613]">Detalle de préstamo</p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950" id="prestamo-detalle-title">
-              {prestamo ? `Préstamo #${prestamo.id}` : `Préstamo #${prestamoId}`}
-            </h2>
+          <div className="flex flex-wrap items-end gap-4">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-widest text-[#E30613]">Detalle de préstamo</p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-950" id="prestamo-detalle-title">
+                {prestamo ? `Préstamo #${prestamo.id}` : `Préstamo #${prestamoId}`}
+              </h2>
+            </div>
+            {prestamo ? <BotonSolicitudEfc prestamoId={prestamo.id} /> : null}
           </div>
           <button
             className={`rounded-2xl px-4 py-2 text-sm font-semibold transition ${clasesInacap.botonSecundario}`}
@@ -444,8 +448,12 @@ export function PrestamoDetalleModal({
 
               <dl className="grid gap-4 md:grid-cols-3">
                 <InfoItem label="Fecha solicitud" value={formatearFecha(prestamo.fecha_solicitud)} />
-                <InfoItem label="Fecha requerida" value={formatearFecha(prestamo.fecha_requerida)} />
+                <InfoItem label="Fecha y hora de la clase" value={formatearFecha(prestamo.fecha_requerida)} />
                 <InfoItem label="Devolución comprometida" value={formatearFecha(prestamo.fecha_devolucion_comprometida)} />
+                <InfoItem label="Nº de grupos de trabajo" value={prestamo.numero_grupos?.toString() ?? '—'} />
+                <InfoItem label="Docente responsable" value={prestamo.docente_responsable_nombre || '—'} />
+                <InfoItem label="Fecha de entrega" value={prestamo.fecha_entrega ? formatearFecha(prestamo.fecha_entrega) : '—'} />
+                <InfoItem label="Fecha de recepción" value={prestamo.fecha_recepcion ? formatearFecha(prestamo.fecha_recepcion) : '—'} />
               </dl>
 
               <div className="grid gap-4 lg:grid-cols-2">
